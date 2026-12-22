@@ -2,6 +2,8 @@
 const MODES = [['all', 'Everyone, plus private messages'], ['room', 'Everyone only, no private messages'], ['off', 'Off']];
 export function chatbox({ $, E, N, mem, toast, av, mine, minBid, callWord, lotOf, P, get }) {
   let msgs = new Map(), to = 0, open = false, seen = {}, count = 0, last = 0, busy = false, started = false, hushed = [], shown = '';
+  // Rewrite a part only when it really changed, so a tap or an open menu is never interrupted.
+  const put = (id, html) => { const el = $(id); if (el.html !== html) { el.html = html; el.innerHTML = html; } };
   const box = $('chat'), kSeen = () => 'seen:' + get().code, kHush = () => 'hush:' + get().code;
   const myId = () => get().mode === 'host' ? 0 : get().me?.pid;
   const thread = m => !m.t ? 0 : m.f === myId() ? m.t : m.f; // which tab a message belongs to
@@ -43,13 +45,13 @@ export function chatbox({ $, E, N, mem, toast, av, mine, minBid, callWord, lotOf
     // Keep the auction in view while people bargain.
     const b = S.bid, me = mine(), can = scr === 'play' && S.phase === 'auction' && !S.done && b?.p !== me.id && me.coins >= minBid() && !(S.cfg.limit && S.sales.filter(s => s.p === me.id).length >= S.cfg.limit);
     const line = S.phase === 'auction' ? `<span><b>${E(lotOf(S.lot).title)}</b>${S.done === 'sold' ? `Sold to ${E(P(b.p).n)} for ${N(b.amt)}` : S.done ? 'No buyer' : b ? `${E(P(b.p).n)} leads with ${N(b.amt)}${callWord() ? ', ' + callWord() : ''}` : `Opening bid ${N(S.cfg.min)}`}</span>${can ? `<button class="gold" data-a="bidnow" id="bidnow">Bid ${N(minBid())}</button>` : ''}` : '';
-    if ($('clive').dataset.v !== line) { $('clive').dataset.v = line; $('clive').innerHTML = line; } $('clive').hidden = !line;
+    put('clive', line); $('clive').hidden = !line;
     const recent = p => { const l = list(p.id); return l.length ? l[l.length - 1].id : 0; };
     const tab = (id, label, pic) => { const u = id === to ? 0 : unread(id); return `<button data-a="talk" data-v="${id}" aria-pressed="${id === to}">${pic}${E(label)}${u ? `<b>${u}</b>` : ''}</button>`; };
-    const x = $('ctabs').scrollLeft; $('ctabs').innerHTML = scr === 'host' ? `<label>Players can use<select id="live-mode">${modes(mode())}</select></label>` : tab(0, 'Everyone', '') + [...others].sort((a, c) => recent(c) - recent(a)).map(p => tab(p.id, p.n, av(p.av))).join('');
+    const x = $('ctabs').scrollLeft; put('ctabs', scr === 'host' ? `<label>Players can use<select id="live-mode">${modes(mode())}</select></label>` : tab(0, 'Everyone', '') + [...others].sort((a, c) => recent(c) - recent(a)).map(p => tab(p.id, p.n, av(p.av))).join(''));
     $('ctabs').scrollLeft = x; $('ctabs').hidden = scr !== 'host' && !others.length;
     const p = to && P(to); $('cnote').hidden = !p;
-    $('cnote').innerHTML = p ? `<span>Private. Other players and the host do not see this.</span><button data-a="gift" data-v="${to}">Gift coins</button><button data-a="hush" data-v="${to}">${hushed.includes(to) ? 'Unblock' : 'Block'}</button>` : '';
+    put('cnote', p ? `<span>Private. Other players and the host do not see this.</span><button data-a="gift" data-v="${to}">Gift coins</button><button data-a="hush" data-v="${to}">${hushed.includes(to) ? 'Unblock' : 'Block'}</button>` : '');
     const l = hushed.includes(to) ? [] : list(to), el = $('cmsgs'), html = l.length ? l.map((m, i) => {
       const own = m.f === myId(), same = i && l[i - 1].f === m.f && !l[i - 1].d, t = m.at ? new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '', name = m.f ? S.players.find(q => q.id === m.f)?.n || m.n : 'Host';
       if (m.d) return '<p class="gone">Message removed by the host</p>';
