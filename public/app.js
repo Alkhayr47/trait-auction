@@ -6,7 +6,7 @@ const E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const N = n => Number(n).toLocaleString('en'), C = n => `<i class="coin"></i>${N(n)}`;
 const int = v => Math.max(0, Math.floor(Number(v) || 0));
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
-let tt; const toast = t => { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(tt); tt = setTimeout(() => $('toast').className = '', 3500); };
+let turned = 0, tt; const toast = t => { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(tt); tt = setTimeout(() => $('toast').className = '', 3500); };
 
 /* Identities: a character each player picks, drawn on a coloured disc. */
 const IDS = [
@@ -65,7 +65,9 @@ function take(s) {
     if (s.done === 'sold' && !o.done && s.bid?.p === me.pid) navigator.vibrate?.([100, 60, 200]);
   }
   if (o && mode === 'host') { if (s.done === 'sold' && !o.done) knock(2); else if (s.call > o.call) knock(); }
+  if (!o || o.i !== s.i || o.done !== s.done || o.phase !== s.phase) turned = Date.now();
   draw();
+  if (o && (o.i !== s.i || o.phase !== s.phase)) scrollTo(0, 0);
 }
 let timer, asking = false;
 async function poll(now) {
@@ -76,7 +78,7 @@ async function poll(now) {
     try {
       const r = await fetch('/api/game?c=' + c), j = await r.json();
       if (c === code) {
-        if (r.ok) { const was = lost; lost = false; noDb = false; if (mode === 'join') { const first = !S; S = j; if (first) draw(); } else take(j); if (was) draw(); }
+        if (r.ok) { const was = lost; lost = false; noDb = false; if (mode === 'join') { S = j; if ($('name') == null) draw(); } else take(j); if (was) draw(); }
         else if (j.gone) { mem.del('me:' + c); mem.del('host:' + c); toast(j.error); go('home'); }
         else if (j.setup) { noDb = true; draw(); }
       }
@@ -257,7 +259,9 @@ const A = {
   copy() { copyText('Personality auction results\n' + S.players.map(p => `${p.n}: ${wins(p.id).map(s => `${lotOf(s.lot).name}, ${lotOf(s.lot).title} (${N(s.amt)})`).join(', ') || 'still single'}; ${N(p.coins)} coins left`).join('\n'), 'copy', 'Copied'); },
   fs() { const d = document, no = () => toast('Press F11 for full screen.'); try { (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(no); } catch { no(); } }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); // A double tap on "Next personality" must not also close the card that just came up.
+  if (b?.id === 'go' && Date.now() - turned < 900) return;
+  if (b && !b.disabled) A[b.dataset.a](b.dataset.v); });
 document.addEventListener('submit', async e => {
   const f = e.target.dataset.f; if (!f) return; e.preventDefault();
   if (f === 'code') return enter($('code').value);
