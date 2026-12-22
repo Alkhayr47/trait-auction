@@ -9,7 +9,7 @@ const redis = args => new Promise((ok, bad) => { // one command, one connection
   s.on('data', d => { b = Buffer.concat([b, d]); const e = b.indexOf('\r\n'); if (e < 0) return; const t = String.fromCharCode(b[0]), l = b.toString('utf8', 1, e); let r;
     if (t === '$') { if (+l < 0) r = { result: null }; else if (b.length < e + 4 + +l) return; else r = { result: b.toString('utf8', e + 2, e + 2 + +l) }; } else r = t === '-' ? { error: l } : { result: t === ':' ? +l : l };
     s.end(); ok(r); }); });
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 http.createServer(async (q, r) => {
   const parts = []; for await (const x of q) parts.push(x); const body = Buffer.concat(parts), u = new URL(q.url, 'http://localhost');
   try {

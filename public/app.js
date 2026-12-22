@@ -1,4 +1,4 @@
-import CARDS from './personalities.js';
+import { library, own, card, mini, back, COUNT } from './cards.js';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id), app = $('app'), dlg = $('dlg');
@@ -27,17 +27,18 @@ const IDS = [
   ['Hustler', '#6b4a2c', '<path d="M3 8h18v11H3zM9 8V5h6v3M3 13h18"/>'],
   ['Captain', '#1c4f7c', '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 10h8M4 13c0 5 4 8 8 8s8-3 8-8"/>']];
 const av = i => { const a = IDS[i] || IDS[0]; return `<span class="av" style="background:${a[1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${a[2]}</svg></span>`; };
-const dots = c => `<svg class="dots ${c}" viewBox="0 0 210 60" aria-hidden="true">${[[14, 38, 9, 1], [30, 28, 14, 0], [48, 30, 8, 1], [74, 42, 15, 0], [92, 24, 8, 1], [104, 38, 9, 0], [118, 24, 14, 1], [146, 28, 9, 0], [158, 36, 8, 1], [180, 30, 9, 0], [198, 24, 12, 0], [62, 16, 3, 0], [132, 46, 3, 0], [170, 48, 3, 0], [20, 10, 3, 0]].map(d => `<circle cx="${d[0]}" cy="${d[1]}" r="${d[2]}" fill="${d[3] ? '#ff6a47' : '#dc143c'}"/>`).join('')}</svg>`;
+const dots = c => `<svg class="dots ${c}" viewBox="0 0 210 60" aria-hidden="true">${[[14, 38, 9, 1], [30, 28, 14, 0], [48, 30, 8, 1], [74, 42, 15, 0], [92, 24, 8, 1], [104, 38, 9, 0], [118, 24, 14, 1], [146, 28, 9, 0], [158, 36, 8, 1], [180, 30, 9, 0], [198, 24, 12, 0], [62, 16, 3, 0], [132, 46, 3, 0], [170, 48, 3, 0], [20, 10, 3, 0]].map(d => `<circle cx="${d[0]}" cy="${d[1]}" r="${d[2]}" fill="${d[3] ? '#8a5a34' : '#0f6b46'}"/>`).join('')}</svg>`;
 
 let ac; const knock = (n = 1) => { try { ac ||= new AudioContext(); for (let i = 0; i < n; i++) { const t = ac.currentTime + i * .17, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(70, t + .1); g.gain.setValueAtTime(.8, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .18); } } catch {} };
 
 /* ---------- state ---------- */
-let mode = 'home', code = '', me = null, key = null, S = null, raise = 0, busy = false, lost = false, noDb = false, stamped = '', armed = '';
+let mode = 'home', code = '', me = null, key = null, S = null, raise = 0, busy = false, lost = false, noDb = false, stamped = '', dealt = '', armed = '';
 const FORM0 = { cfg: { coins: 1000, min: 50, step: 50, limit: 0, auto: 5, reveal: false, lucky: false }, n: 10, picks: null, custom: [] };
 let F = { ...structuredClone(FORM0), ...(mem.get('setup') || {}) };
 let joinAv = mem.get('av') ?? Math.floor(Math.random() * IDS.length);
 
-const lotOf = id => typeof id === 'number' ? { name: 'Personality ' + id, t: CARDS[id - 1] || [] } : S.custom.find(x => x.id === id) || { name: 'Personality', t: [] };
+const LIB = Array.from({ length: COUNT }, (_, i) => library(i + 1));
+const lotOf = id => typeof id === 'number' ? LIB[id - 1] || library(id) : own(S.custom.find(x => x.id === id) || { id: 'c1', name: 'Personality', t: [] });
 const P = id => S.players.find(p => p.id === id) || { n: 'Someone who left', av: 0, coins: 0 };
 const wins = id => S.sales.filter(s => s.p === id);
 const minBid = () => S.bid ? S.bid.amt + S.cfg.step : S.cfg.min;
@@ -100,7 +101,7 @@ setInterval(() => {
 
 /* ---------- screens ---------- */
 const V = {
-  home: () => `<div class="stage tall"><div class="in home"><div><h1>Personality auction</h1><p class="lead">Get your coins, watch the personalities come up, and bid for the spouse you could actually live with.</p></div>
+  home: () => `<div class="stage tall"><div class="in home"><div><h1>Personality auction</h1><p class="lead">Get your coins, watch the personalities come up, and bid for the spouse you could actually live with.</p><div class="fan" aria-hidden="true"><div>${mini(LIB[3])}</div><div>${mini(LIB[26])}</div><div>${mini(LIB[7])}</div></div></div>
 <div class="board"><form data-f="code"><label for="code">Game code</label><input class="code" id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000000"><button class="red big wide">Join game</button></form>
 <p style="margin:22px 0 8px;font-weight:600">Running the show?</p><button class="wide" data-a="hostNew">Host a game</button></div></div></div>`,
 
@@ -110,7 +111,7 @@ ${noDb ? dbNote() : `<form class="board" data-f="join"><label>Pick a name<input 
 <button class="red big wide">Enter the auction</button></form>`}<p style="margin-top:22px"><button class="line" data-a="home">Use another code</button></p></div></div>`,
 
   setup: () => {
-    const c = F.cfg, n = F.picks ? F.picks.length : F.n, all = CARDS.length + F.custom.length;
+    const c = F.cfg, n = F.picks ? F.picks.length : F.n, all = COUNT + F.custom.length;
     return `<div class="stage"><div class="in"><div class="row"><h1 class="sp">Set up the game</h1><button class="line" data-a="${S ? 'toHost' : 'home'}">Back</button><button class="gold big" id="make" data-a="make">${S ? 'Save and go to the lobby' : 'Create game'}</button></div>
 <div class="set"><section class="board"><h2>Personalities this round</h2><p><span class="count" id="cnt">${n}</span> of ${all}</p>
 <input type="range" id="num" min="1" max="${all}" value="${n}" aria-label="Number of personalities">
@@ -124,7 +125,7 @@ ${noDb ? dbNote() : `<form class="board" data-f="join"><label>Pick a name<input 
 <label class="chk"><input type="checkbox" id="lucky" data-k="lucky" ${c.lucky ? 'checked' : ''}>Lucky draw: players get different amounts</label>
 <label class="chk"><input type="checkbox" id="reveal" data-k="reveal" ${c.reveal ? 'checked' : ''}>Reveal traits one at a time</label></section></div></div></div>
 <div class="deck"><div class="in"><div class="row"><h2 class="sp">All ${all} personalities</h2><button data-a="custom">Write your own</button></div>
-<div class="cards">${[...CARDS.map((t, i) => ({ id: i + 1, name: 'Personality ' + (i + 1), t })), ...F.custom].map(l => `<label class="card"><b><input type="checkbox" id="k${l.id}" data-pick="${l.id}" ${F.picks?.includes(l.id) ? 'checked' : ''}>${E(l.name)}</b>${l.t.map(E).join(', ')}${typeof l.id === 'string' ? `<br><button type="button" data-a="delCustom" data-v="${l.id}" style="margin-top:8px">Delete</button>` : ''}</label>`).join('')}</div></div></div>`;
+<div class="cards">${[...LIB, ...F.custom.map(own)].map(l => `<label class="pick">${card(l, { foot: `<input type="checkbox" id="k${l.id}" data-pick="${l.id}" ${F.picks?.includes(l.id) ? 'checked' : ''}> Use this card${typeof l.id === 'string' ? ` <button type="button" data-a="delCustom" data-v="${l.id}">Delete</button>` : ''}` })}</label>`).join('')}</div></div></div>`;
   },
 
   host: () => !S ? loading() : S.phase === 'lobby' ? hostLobby() : S.phase === 'auction' ? hostAuction() : results(true),
@@ -144,9 +145,9 @@ function hostLobby() {
 <div class="who">${S.players.map(p => pad(p, 'player')).join('')}</div></section></div></div></div>`;
 }
 function lotCard(l) {
-  const ts = S.cfg.reveal && !S.done ? l.t.slice(0, S.shown) : l.t, k = S.i + S.done, fresh = S.done && k !== stamped; if (S.done) stamped = k; else stamped = '';
-  return `<section class="board lot">${dots('a')}${dots('b')}<h2>${E(l.name)}</h2><ul>${ts.map(t => `<li>${E(t)}</li>`).join('')}</ul>${ts.length < l.t.length ? (mode === 'host' ? `<p class="row" style="margin-top:14px;position:relative"><button id="rev" data-a="rev">Reveal next trait</button><button id="all" data-a="all">Show all ${l.t.length}</button></p>` : `<p style="margin-top:10px;position:relative">${l.t.length - ts.length} more to be revealed</p>`) : ''}
-${S.done ? `<div class="stamp ${fresh ? 'new' : ''}">${S.done === 'sold' ? 'Sold to ' + E(P(S.bid.p).n) : 'No buyer'}</div>` : ''}</section>`;
+  const k = S.i + S.done, fresh = S.done && k !== stamped, deal = dealt !== S.c + S.i, shown = S.cfg.reveal && !S.done ? S.shown : 99; stamped = S.done ? k : ''; dealt = S.c + S.i;
+  const ribbon = S.done ? `<div class="stamp ${fresh ? 'new' : ''}">${S.done === 'sold' ? 'Sold to ' + E(P(S.bid.p).n) : 'No buyer'}</div>` : '';
+  return `<section class="table ${deal ? 'deal' : ''}"><div class="front">${card(l, { shown, ribbon })}</div><div class="bk" aria-hidden="true">${back()}</div></section>`;
 }
 const callWord = () => !S.done && S.call ? ['', 'going once', 'going twice'][S.call] : '';
 function hostAuction() {
@@ -156,11 +157,13 @@ function hostAuction() {
 <div class="play">${lotCard(lotOf(S.lot))}<section class="side"><div aria-live="polite"><p class="name">${S.done === 'sold' ? 'Final price' : b ? 'Highest bid' : 'Opening bid'}</p><div class="amt">${C(b ? b.amt : S.cfg.min)}</div><p class="name">${b ? E(P(b.p).n) : S.done ? 'Nobody took this one' : 'Who wants this one?'}${callWord() ? `, ${callWord()}…` : ''}</p></div>
 ${S.done ? `<button class="gold big" id="go" data-a="next">${last ? 'See the results' : 'Next personality'}</button>${S.done === 'pass' && !S.again ? `<button class="line" id="back" data-a="back">Offer it again at the end</button>` : ''}`
       : b ? `<button class="gold big" id="go" data-a="call">${['Going once', 'Going twice', 'Sold!'][S.call]}</button>${S.cfg.auto ? '<div class="bar"><i id="fill"></i></div>' : ''}` : `<button class="line big" id="go" data-a="pass">No bids, move on</button>`}
-</section></div></div></div><div class="in"><h3 style="font-size:23px">Players</h3><div class="who">${S.players.map(p => pad(p, 'player', b?.p === p.id ? 'top' : '', wins(p.id).map(s => E(lotOf(s.lot).name)).join(', '))).join('')}</div>${history()}</div>${salah()}`;
+${S.cfg.reveal && !S.done && S.shown < lotOf(S.lot).t.length ? '<div class="row"><button id="rev" data-a="rev">Reveal next trait</button><button class="line" id="all" data-a="all">Show all</button></div>' : ''}
+<h3 style="font-size:23px;margin-top:10px">Players</h3><div class="who">${S.players.map(p => pad(p, 'player', b?.p === p.id ? 'top' : '', wins(p.id).map(s => E(lotOf(s.lot).title)).join(', '))).join('')}</div>${history()}</section></div></div></div>${salah()}`;
 }
 const history = () => `<details class="log" id="log"><summary>History</summary><ul>${S.log.map(x => `<li>${E(x)}</li>`).join('')}</ul></details>`;
 const salah = () => S.brk ? `<div class="brk">${dots('a')}${dots('b')}<h1>Salah break</h1>${mode === 'host' ? '<button class="red big" id="resume" data-a="brk">Resume the auction</button>' : '<p>The auction continues when the host is back.</p>'}</div>` : '';
 const meBar = p => `<div class="me">${av(p.av)}<span class="sp"><b>${E(p.n)}</b>${IDS[p.av]?.[0] || ''}</span><strong>${C(p.coins)}</strong></div>`;
+const hand = w => w.length ? `<div class="hand">${w.map(s => mini(lotOf(s.lot), N(s.amt) + ' coins')).join('')}</div>` : '';
 const mine = () => S.players.find(p => p.id === me?.pid);
 const removed = () => `<div class="stage tall"><div class="in narrow"><h1 style="margin-bottom:12px">You are out of this game</h1><p style="margin-bottom:18px">The host removed you from the player list.</p><button class="gold" data-a="rejoin">Join again</button></div></div>`;
 function playLobby() {
@@ -173,8 +176,8 @@ function playAuction() {
   const b = S.bid, top = b?.p === p.id, amt = minBid() + raise, w = wins(p.id), full = S.cfg.limit && w.length >= S.cfg.limit, st = S.cfg.step;
   const why = S.done ? (S.done === 'sold' ? (top ? 'You won this one!' : `Sold to ${P(b.p).n}`) : 'No buyer') : top ? 'You have the highest bid' : full ? 'You have your spouse limit' : p.coins < minBid() ? 'Not enough coins' : '';
   return `<div class="stage tall">${offl()}<div class="in phone">${meBar(p)}<p style="font-weight:600;margin-bottom:8px">Round ${S.i + 1} of ${S.total}</p>${lotCard(lotOf(S.lot))}
-<div class="row" style="margin-top:24px"><h3 class="sp" style="font-size:21px">${w.length ? 'Your household' : 'No spouse yet'}</h3><button class="line" data-a="gift" id="gift">Gift coins</button></div>${w.map(s => `<p style="margin-top:6px">${E(lotOf(s.lot).name)}, ${N(s.amt)} coins</p>`).join('')}
-<h3 style="font-size:21px;margin-top:24px">Other players</h3><div class="who">${S.players.filter(x => x !== p).map(x => pad(x, 'gift', b?.p === x.id ? 'top' : '', wins(x.id).map(s => E(lotOf(s.lot).name)).join(', '))).join('')}</div>${history()}</div></div>
+<div class="row" style="margin-top:24px"><h3 class="sp" style="font-size:21px">${w.length ? 'Your household' : 'No spouse yet'}</h3><button class="line" data-a="gift" id="gift">Gift coins</button></div>${hand(w)}
+<h3 style="font-size:21px;margin-top:24px">Other players</h3><div class="who">${S.players.filter(x => x !== p).map(x => pad(x, 'gift', b?.p === x.id ? 'top' : '', wins(x.id).map(s => E(lotOf(s.lot).title)).join(', '))).join('')}</div>${history()}</div></div>
 <div class="dock"><div><div class="now" aria-live="polite"><span>${S.done === 'sold' ? 'Final price' : b ? E(P(b.p).n) + (callWord() ? `, ${callWord()}…` : ' leads') : S.done ? 'Closed' : 'Opening bid'}</span><strong>${C(b ? b.amt : S.cfg.min)}</strong></div>
 ${why ? '' : `<div class="chips">${[1, 2, 10].map(k => `<button class="line" id="r${k}" data-a="raise" data-v="${k * st}" ${amt + k * st > p.coins ? 'disabled' : ''}>+${N(k * st)}</button>`).join('')}<button class="line" id="r0" data-a="raise" data-v="0" ${raise ? '' : 'disabled'}>Reset</button></div>`}
 <button class="gold wide" id="bid" data-a="bid" ${why ? 'disabled' : ''}>${why ? E(why) : 'Bid ' + N(amt)}</button></div></div>${salah()}`;
@@ -183,8 +186,8 @@ function results(h) {
   const top = [...S.sales].sort((a, b) => b.amt - a.amt)[0], gv = {}; S.gifts.forEach(x => gv[x.f] = (gv[x.f] || 0) + x.amt);
   const gs = Object.entries(gv).sort((a, b) => b[1] - a[1])[0], total = S.sales.length + S.unsold.length, order = [...S.players].sort((a, b) => (b.id === me?.pid && !h) - (a.id === me?.pid && !h));
   return `<div class="stage"><div class="in"><div class="row"><h1 class="sp">Who went home with whom</h1><button class="line" id="copy" data-a="copy">Copy results</button>${h ? '<button class="gold" data-a="edit">Play another round</button>' : ''}<button class="line" data-a="home">Leave</button></div>
-<div class="facts">${top ? `<div>Highest price<b>${C(top.amt)}</b>${E(lotOf(top.lot).name)}, bought by ${E(P(top.p).n)}</div>` : ''}${gs ? `<div>Biggest giver<b>${E(P(+gs[0]).n)}</b>gifted ${N(gs[1])} coins</div>` : ''}<div>Married off<b>${S.sales.length} of ${total}</b>${S.unsold.length ? 'Still single: ' + S.unsold.map(i => E(lotOf(i).name)).join(', ') : 'Nobody left behind'}</div></div>${h ? '' : '<p style="margin-top:16px">Stay on this page. If the host starts another round, you are still in.</p>'}</div></div>
-<div class="in"><div class="fin">${order.map(p => `<section class="board ${!h && p.id === me?.pid ? 'mine' : ''}"><div class="me" style="margin:0">${av(p.av)}<h3>${E(p.n)}</h3></div><p>${C(p.coins)} left</p>${wins(p.id).map(s => `<details open id="s${s.lot}"><summary>${E(lotOf(s.lot).name)}, ${N(s.amt)} coins</summary><div>${lotOf(s.lot).t.map(E).join(', ')}</div></details>`).join('') || 'Still single'}</section>`).join('')}</div></div>`;
+<div class="facts">${top ? `<div>Highest price<b>${C(top.amt)}</b>${E(lotOf(top.lot).title)}, bought by ${E(P(top.p).n)}</div>` : ''}${gs ? `<div>Biggest giver<b>${E(P(+gs[0]).n)}</b>gifted ${N(gs[1])} coins</div>` : ''}<div>Married off<b>${S.sales.length} of ${total}</b>${S.unsold.length ? 'Still single: ' + S.unsold.map(i => E(lotOf(i).title)).join(', ') : 'Nobody left behind'}</div></div>${h ? '' : '<p style="margin-top:16px">Stay on this page. If the host starts another round, you are still in.</p>'}</div></div>
+<div class="in"><div class="fin">${order.map(p => `<section class="board ${!h && p.id === me?.pid ? 'mine' : ''}"><div class="me" style="margin:0">${av(p.av)}<h3>${E(p.n)}</h3></div><p>${C(p.coins)} left</p>${hand(wins(p.id))}${wins(p.id).map(s => `<details id="s${s.lot}"><summary>${E(lotOf(s.lot).title)}: what you get</summary><div>${lotOf(s.lot).t.map(E).join(', ')}</div></details>`).join('') || 'Still single'}</section>`).join('')}</div></div>`;
 }
 
 function draw() {
@@ -236,7 +239,7 @@ const A = {
   rand() { F.n = F.picks.length || F.n; F.picks = null; mem.set('setup', F); draw(); }, custom,
   delCustom(v) { const map = {}; F.custom = F.custom.filter(x => x.id !== v).map((x, i) => { map[x.id] = 'c' + (i + 1); return { ...x, id: 'c' + (i + 1) }; }); if (F.picks) F.picks = F.picks.map(x => typeof x === 'number' ? x : map[x]).filter(Boolean); mem.set('setup', F); draw(); },
   async make() {
-    const all = [...CARDS.map((_, i) => i + 1), ...F.custom.map(x => x.id)], picks = shuffle([...(F.picks || shuffle(all).slice(0, F.n))]);
+    const all = [...LIB.map(l => l.id), ...F.custom.map(x => x.id)], picks = shuffle([...(F.picks || shuffle(all).slice(0, F.n))]);
     if (!picks.length) return toast('Tick at least one personality.');
     const body = { cfg: F.cfg, picks, custom: F.custom };
     if (S) { if (await asHost('setup', body)) go('host', code); return; }
@@ -251,7 +254,7 @@ const A = {
   raise(v) { raise = +v ? raise + +v : 0; draw(); }, bid() { asMe('bid', { amt: minBid() + raise }); }, gift,
   leave() { mem.del('me:' + code); A.home(); }, rejoin() { mem.del('me:' + code); me = null; go('join', code); },
   close() { dlg.close(); }, copyLink() { copyText(link(), 'cl', 'Copied'); },
-  copy() { copyText('Personality auction results\n' + S.players.map(p => `${p.n}: ${wins(p.id).map(s => `${lotOf(s.lot).name} (${N(s.amt)})`).join(', ') || 'still single'}; ${N(p.coins)} coins left`).join('\n'), 'copy', 'Copied'); },
+  copy() { copyText('Personality auction results\n' + S.players.map(p => `${p.n}: ${wins(p.id).map(s => `${lotOf(s.lot).name}, ${lotOf(s.lot).title} (${N(s.amt)})`).join(', ') || 'still single'}; ${N(p.coins)} coins left`).join('\n'), 'copy', 'Copied'); },
   fs() { const d = document, no = () => toast('Press F11 for full screen.'); try { (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(no); } catch { no(); } }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v); });

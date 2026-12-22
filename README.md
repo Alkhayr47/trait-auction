@@ -13,7 +13,7 @@ The game needs one small database: **Upstash for Redis**, added from the project
 
 ## Changing the personalities
 
-Edit `public/personalities.js`. Each line is one personality.
+Edit `public/personalities.js`. Each line is one personality. Card titles, suits and emblems are in `public/cards.js`, in the same order.
 
 ## Working on it
 
