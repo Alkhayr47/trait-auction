@@ -1,5 +1,7 @@
 import { chatbox } from './chat.js';
-import { library, own, card, mini, back, COUNT } from './cards.js';
+import { library, own, card, mini, back, COUNT, SUITS } from './cards.js';
+import { sig } from './sig.js';
+import { cardImage } from './share.js';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id), app = $('app'), dlg = $('dlg');
@@ -43,6 +45,8 @@ let F = { ...structuredClone(FORM0), ...(mem.get('setup') || {}) };
 let joinAv = mem.get('av') ?? Math.floor(Math.random() * IDS.length);
 
 const LIB = Array.from({ length: COUNT }, (_, i) => library(i + 1));
+// Cards already played under this game code are gone. A new code starts with the full bank.
+const avail = () => { const gone = new Set(S?.used || []); return [...LIB.filter(l => !gone.has(l.id)), ...F.custom.filter(x => !gone.has(sig(x.t))).map(own)]; };
 const lotOf = id => typeof id === 'number' ? LIB[id - 1] || library(id) : own(S.custom.find(x => x.id === id) || { id: 'c1', name: 'Personality', t: [] });
 const P = id => S.players.find(p => p.id === id) || { n: 'Someone who left', av: 0, coins: 0 };
 const wins = id => S.sales.filter(s => s.p === id);
@@ -97,10 +101,10 @@ async function poll(now) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 /* The automatic gavel: runs on the host's screen, one call every few seconds without a new bid. */
-let sig = '', since = 0;
+let beat = '', since = 0;
 setInterval(() => {
   if (mode !== 'host' || S?.phase !== 'auction' || !S.cfg.auto) return;
-  const s = [S.i, S.bid?.amt, S.call, S.done, S.brk].join(); if (s !== sig) { sig = s; since = Date.now(); }
+  const s = [S.i, S.bid?.amt, S.call, S.done, S.brk].join(); if (s !== beat) { beat = s; since = Date.now(); }
   const run = S.bid && !S.done && !S.brk && !dlg.open, f = run ? (Date.now() - since) / (S.cfg.auto * 1000) : 0;
   if (!run) since = Date.now();
   const b = $('fill'); if (b) b.style.width = Math.min(100, f * 100) + '%';
@@ -119,11 +123,14 @@ ${noDb ? dbNote() : `<form class="board" data-f="join"><label>Pick a name<input 
 <button class="red big wide">Enter the auction</button></form>`}<p style="margin-top:22px"><button class="line" data-a="home">Use another code</button></p></div></div>`,
 
   setup: () => {
-    const c = F.cfg, n = F.picks ? F.picks.length : F.n, all = COUNT + F.custom.length;
+    const c = F.cfg, bank = avail(), all = bank.length, ids = new Set(bank.map(l => l.id)), out = COUNT + F.custom.length - all;
+    if (F.picks) { F.picks = F.picks.filter(id => ids.has(id)); if (!F.picks.length) F.picks = null; }
+    if (!all) return `<div class="stage tall"><div class="in narrow"><h1 style="margin-bottom:12px">Every personality has been played</h1><p style="margin-bottom:18px">Start a new game with a new code to use the full bank again.</p><p class="row"><button class="gold" data-a="hostNew">New game, new code</button><button class="line" data-a="custom">Write your own</button><button class="line" data-a="toHost">Back</button></p></div></div>`;
+    const n = F.picks ? F.picks.length : Math.min(F.n, all);
     return `<div class="stage"><div class="in"><div class="row"><h1 class="sp">Set up the game</h1><button class="line" data-a="${S ? 'toHost' : 'home'}">Back</button><button class="gold big" id="make" data-a="make">${S ? 'Save and go to the lobby' : 'Create game'}</button></div>
-<div class="set"><section class="board"><h2>Personalities this round</h2><p><span class="count" id="cnt">${n}</span> of ${all}</p>
+<div class="set"><section class="board"><h2>Personalities this round</h2><div class="row"><button data-a="less" aria-label="One fewer" class="pm">−</button><span class="count" id="cnt">${n}</span><button data-a="more" aria-label="One more" class="pm">+</button><span>of ${all}${out ? ' left' : ''}</span></div>
 <input type="range" id="num" min="1" max="${all}" value="${n}" aria-label="Number of personalities">
-<p class="sm" id="how">${F.picks ? 'Using the cards you ticked below.' : 'Chosen at random. Or tick the exact cards you want below.'}</p>${F.picks ? `<button id="rand" data-a="rand" style="margin-top:10px">Choose at random instead</button>` : ''}
+<p class="sm" id="how">${F.picks ? 'Using the cards you ticked below.' : 'Chosen at random. Or tick the exact cards you want below.'}</p>${F.picks ? `<button id="rand" data-a="rand" style="margin-top:10px">Choose at random instead</button>` : ''}${out ? `<p class="gonebox">${out} already played under this code, so ${out === 1 ? 'it is' : 'they are'} gone. For the full bank, <button class="link" data-a="hostNew">start a new game with a new code</button>.</p>` : ''}
 </section><section class="board"><h2>House rules</h2><div class="fields">
 <label>Coins each player gets<input id="coins" data-c="coins" type="number" min="1" inputmode="numeric" value="${c.coins}"></label>
 <label>Opening bid<input id="min" data-c="min" type="number" min="1" inputmode="numeric" value="${c.min}"></label>
@@ -133,8 +140,9 @@ ${noDb ? dbNote() : `<form class="board" data-f="join"><label>Pick a name<input 
 <label style="grid-column:1/-1">Chat<select id="cmode" data-s="chat">${Chat.modes(c.chat)}</select></label></div>
 <label class="chk"><input type="checkbox" id="lucky" data-k="lucky" ${c.lucky ? 'checked' : ''}>Lucky draw: players get different amounts</label>
 <label class="chk"><input type="checkbox" id="reveal" data-k="reveal" ${c.reveal ? 'checked' : ''}>Reveal traits one at a time</label></section></div></div></div>
-<div class="deck"><div class="in"><div class="row"><h2 class="sp">All ${all} personalities</h2><button data-a="custom">Write your own</button></div>
-<div class="cards">${[...LIB, ...F.custom.map(own)].map(l => `<label class="pick">${card(l, { foot: `<input type="checkbox" id="k${l.id}" data-pick="${l.id}" ${F.picks?.includes(l.id) ? 'checked' : ''}> Use this card${typeof l.id === 'string' ? ` <button type="button" data-a="delCustom" data-v="${l.id}">Delete</button>` : ''}` })}</label>`).join('')}</div></div></div>`;
+<div class="deck"><div class="in"><div class="row"><h2 class="sp">${out ? all + ' personalities left' : 'All ' + all + ' personalities'}</h2><button data-a="custom">Write your own</button></div>
+<div class="find"><input id="find" type="search" placeholder="Search titles and traits" aria-label="Search personalities"><select id="fsuit" aria-label="Suit"><option value="">All suits</option>${Object.entries(SUITS).map(s => `<option value="${s[0]}">${s[1][0]}</option>`).join('')}</select></div><p id="none" hidden>No personality matches that search.</p>
+<div class="cards">${bank.map(l => `<label class="pick" data-suit="${l.suit}" data-find="${E([l.name, l.title, ...l.t].join(' ').toLowerCase())}">${card(l, { foot: `<input type="checkbox" id="k${l.id}" data-pick="${l.id}" ${F.picks?.includes(l.id) ? 'checked' : ''}> Use this card${typeof l.id === 'string' ? ` <button type="button" data-a="delCustom" data-v="${l.id}">Delete</button>` : ''}` })}</label>`).join('')}</div></div></div>`;
   },
 
   host: () => !S ? loading() : S.phase === 'lobby' ? hostLobby() : S.phase === 'auction' ? hostAuction() : results(true),
@@ -172,7 +180,7 @@ ${S.cfg.reveal && !S.done && S.shown < lotOf(S.lot).t.length ? '<div class="row"
 const history = () => `<details class="log" id="log"><summary>History</summary><ul>${S.log.map(x => `<li>${E(x)}</li>`).join('')}</ul></details>`;
 const salah = () => S.brk ? `<div class="brk">${dots('a')}${dots('b')}<h1>Salah break</h1>${mode === 'host' ? '<button class="red big" id="resume" data-a="brk">Resume the auction</button>' : '<p>The auction continues when the host is back.</p>'}</div>` : '';
 const meBar = p => `<div class="me">${av(p.av)}<span class="sp"><b>${E(p.n)}</b><button class="link" id="edit" data-a="profile">Edit profile</button></span><strong>${C(p.coins)}</strong></div>`;
-const hand = w => w.length ? `<div class="hand">${w.map(s => mini(lotOf(s.lot), N(s.amt) + ' coins')).join('')}</div>` : '';
+const hand = (w, own) => w.length ? `<div class="hand">${w.map(s => own ? `<div>${mini(lotOf(s.lot), N(s.amt) + ' coins')}<button class="gold wide share" id="sh${s.lot}" data-a="share" data-v="${s.lot}">Share card</button></div>` : mini(lotOf(s.lot), N(s.amt) + ' coins')).join('')}</div>` : '';
 const mine = () => S.players.find(p => p.id === me?.pid);
 const removed = () => `<div class="stage tall"><div class="in narrow"><h1 style="margin-bottom:12px">You are out of this game</h1><p style="margin-bottom:18px">The host removed you from the player list.</p><button class="gold" data-a="rejoin">Join again</button></div></div>`;
 function playLobby() {
@@ -185,18 +193,18 @@ function playAuction() {
   const b = S.bid, top = b?.p === p.id, amt = minBid() + raise, w = wins(p.id), full = S.cfg.limit && w.length >= S.cfg.limit, st = S.cfg.step;
   const why = S.done ? (S.done === 'sold' ? (top ? 'You won this one!' : `Sold to ${P(b.p).n}`) : 'No buyer') : top ? 'You have the highest bid' : full ? 'You have your spouse limit' : p.coins < minBid() ? 'Not enough coins' : '';
   return `<div class="stage tall">${offl()}<div class="in phone">${meBar(p)}<p style="font-weight:600;margin-bottom:8px">Round ${S.i + 1} of ${S.total}</p>${lotCard(lotOf(S.lot))}
-<div class="row" style="margin-top:24px"><h3 class="sp" style="font-size:21px">${w.length ? 'Your household' : 'No spouse yet'}</h3><button class="line" data-a="gift" id="gift">Gift coins</button></div>${hand(w)}
+<div class="row" style="margin-top:24px"><h3 class="sp" style="font-size:21px">${w.length ? 'Your household' : 'No spouse yet'}</h3><button class="line" data-a="gift" id="gift">Gift coins</button></div>${hand(w, true)}
 <h3 style="font-size:21px;margin-top:24px">Other players</h3><div class="who">${S.players.filter(x => x !== p).map(x => pad(x, 'gift', b?.p === x.id ? 'top' : '', wins(x.id).map(s => E(lotOf(s.lot).title)).join(', '))).join('')}</div>${history()}</div></div>
 <div class="dock"><div><div class="now" aria-live="polite"><span>${S.done === 'sold' ? 'Final price' : b ? E(P(b.p).n) + (callWord() ? `, ${callWord()}…` : ' leads') : S.done ? 'Closed' : 'Opening bid'}</span><strong>${C(b ? b.amt : S.cfg.min)}</strong></div>
 ${why ? '' : `<div class="chips">${[1, 2, 10].map(k => `<button class="line" id="r${k}" data-a="raise" data-v="${k * st}" ${amt + k * st > p.coins ? 'disabled' : ''}>+${N(k * st)}</button>`).join('')}<button class="line" id="r0" data-a="raise" data-v="0" ${raise ? '' : 'disabled'}>Reset</button></div>`}
-<button class="gold wide" id="bid" data-a="bid" ${why ? 'disabled' : ''}>${why ? E(why) : 'Bid ' + N(amt)}</button></div></div>${salah()}`;
+<button class="gold wide" id="bid" ${S.done === 'sold' && top ? `data-a="share" data-v="${S.lot}">You won this one! Share it` : `data-a="bid" ${why ? 'disabled' : ''}>${why ? E(why) : 'Bid ' + N(amt)}`}</button></div></div>${salah()}`;
 }
 function results(h) {
   const top = [...S.sales].sort((a, b) => b.amt - a.amt)[0], gv = {}; S.gifts.forEach(x => gv[x.f] = (gv[x.f] || 0) + x.amt);
   const gs = Object.entries(gv).sort((a, b) => b[1] - a[1])[0], total = S.sales.length + S.unsold.length, order = [...S.players].sort((a, b) => (b.id === me?.pid && !h) - (a.id === me?.pid && !h));
-  return `<div class="stage"><div class="in"><div class="row"><h1 class="sp">Who went home with whom</h1><button class="line" id="copy" data-a="copy">Copy results</button>${h ? '<button class="gold" data-a="edit">Play another round</button>' : '<button class="line" id="edit" data-a="profile">Edit profile</button>'}<button class="line" data-a="home">Leave</button></div>
+  return `<div class="stage"><div class="in"><div class="row"><h1 class="sp">Who went home with whom</h1><button class="line" id="copy" data-a="copy">Copy results</button>${h ? '<button class="gold" data-a="edit">Play another round</button><button class="line" data-a="hostNew">New game, new code</button>' : '<button class="line" id="edit" data-a="profile">Edit profile</button>'}<button class="line" data-a="home">Leave</button></div>
 <div class="facts">${top ? `<div>Highest price<b>${C(top.amt)}</b>${E(lotOf(top.lot).title)}, bought by ${E(P(top.p).n)}</div>` : ''}${gs ? `<div>Biggest giver<b>${E(P(+gs[0]).n)}</b>gifted ${N(gs[1])} coins</div>` : ''}<div>Married off<b>${S.sales.length} of ${total}</b>${S.unsold.length ? 'Still single: ' + S.unsold.map(i => E(lotOf(i).title)).join(', ') : 'Nobody left behind'}</div></div>${h ? '' : '<p style="margin-top:16px">Stay on this page. If the host starts another round, you are still in.</p>'}</div></div>
-<div class="in"><div class="fin">${order.map(p => `<section class="board ${!h && p.id === me?.pid ? 'mine' : ''}"><div class="me" style="margin:0">${av(p.av)}<h3>${E(p.n)}</h3></div><p>${C(p.coins)} left</p>${hand(wins(p.id))}${wins(p.id).map(s => `<details id="s${s.lot}"><summary>${E(lotOf(s.lot).title)}: what you get</summary><div>${lotOf(s.lot).t.map(E).join(', ')}</div></details>`).join('') || 'Still single'}</section>`).join('')}</div></div>`;
+<div class="in"><div class="fin">${order.map(p => `<section class="board ${!h && p.id === me?.pid ? 'mine' : ''}"><div class="me" style="margin:0">${av(p.av)}<h3>${E(p.n)}</h3></div><p>${C(p.coins)} left</p>${hand(wins(p.id), !h && p.id === me?.pid)}${wins(p.id).map(s => `<details id="s${s.lot}"><summary>${E(lotOf(s.lot).title)}: what you get</summary><div>${lotOf(s.lot).t.map(E).join(', ')}</div></details>`).join('') || 'Still single'}</section>`).join('')}</div></div>`;
 }
 
 function draw() {
@@ -230,6 +238,23 @@ function playerMenu(v) {
   pop(`<h2>${E(p.n)}</h2><label>Give coins from the host<input id="gamt" type="number" min="1" inputmode="numeric" value="${S.cfg.step}" required></label>${btns('Give coins')}<p class="row" style="margin-top:18px"><button type="button" data-a="mute" data-v="${p.id}">${p.mute ? 'Let them chat again' : 'Mute in chat'}</button><button type="button" data-a="kick" data-v="${p.id}">Remove from the game</button></p>`,
     async () => { if (await asHost('give', { to: p.id, amt: int($('gamt').value) })) dlg.close(); });
 }
+/* Sharing: the picture is made first and shown, so the phone's share sheet opens the moment the button is tapped. */
+let pics = [];
+const canShare = f => { try { return !!navigator.canShare?.({ files: f }); } catch { return false; } };
+async function share(v) {
+  const p = mine(), w = p ? wins(p.id) : [], first = w.find(s => String(s.lot) === v); if (!first) return;
+  const list = [first, ...w.filter(s => s !== first)], make = async s => { const l = lotOf(s.lot); return new File([await cardImage(l, p.n, s.amt)], l.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') + '.png', { type: 'image/png' }); };
+  dlg.innerHTML = '<h2>Share your card</h2><p id="shp" role="status">Making your picture…</p><div class="row"><button data-a="close">Close</button></div>'; dlg.showModal(); const h2 = dlg.firstChild;
+  try {
+    pics = [await make(first)]; if (dlg.firstChild !== h2 || !dlg.open) return;
+    const url = URL.createObjectURL(pics[0]), ok = canShare(pics);
+    dlg.innerHTML = `<h2>Share your card</h2><img id="shimg" src="${url}" alt="${E(p.n)} won ${E(lotOf(first.lot).title)} for ${N(first.amt)} coins"><div class="row">${ok ? '<button class="red" data-a="sendPic" data-v="1">Share</button>' : ''}<button class="${ok ? '' : 'red'}" data-a="savePic">Save picture</button><button data-a="close">Close</button></div>${ok && list.length > 1 ? `<p style="margin-top:10px"><button class="wide" id="shall" data-a="sendPic" data-v="all" disabled>Share all ${list.length} cards</button></p>` : ''}`;
+    dlg.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+    const btn = $('shall'); if (!btn) return; const all = [pics[0]];
+    for (const s of list.slice(1, 10)) { if (!btn.isConnected) return; all.push(await make(s)); }
+    if (btn.isConnected && canShare(all)) { pics = all; btn.textContent = `Share all ${all.length} cards`; btn.disabled = false; } else btn.remove();
+  } catch (e) { console.error(e); if (dlg.open && $('shp')) $('shp').textContent = 'The picture could not be made on this phone. You can take a screenshot of the card instead.'; }
+}
 let newAv = 0;
 function profile() {
   const p = mine(); if (!p) return; newAv = p.av;
@@ -254,8 +279,9 @@ const A = {
   pickAv(v) { joinAv = +v; mem.set('av', joinAv); app.querySelectorAll('.ids button').forEach((b, i) => b.setAttribute('aria-pressed', i === joinAv)); },
   rand() { F.n = F.picks.length || F.n; F.picks = null; mem.set('setup', F); draw(); }, custom,
   delCustom(v) { const map = {}; F.custom = F.custom.filter(x => x.id !== v).map((x, i) => { map[x.id] = 'c' + (i + 1); return { ...x, id: 'c' + (i + 1) }; }); if (F.picks) F.picks = F.picks.map(x => typeof x === 'number' ? x : map[x]).filter(Boolean); mem.set('setup', F); draw(); },
+  less() { A.more(-1); }, more(v) { const r = $('num'); r.value = +r.value + (v === -1 ? -1 : 1); r.dispatchEvent(new Event('input', { bubbles: true })); },
   async make() {
-    const all = [...LIB.map(l => l.id), ...F.custom.map(x => x.id)], picks = shuffle([...(F.picks || shuffle(all).slice(0, F.n))]);
+    const all = avail().map(l => l.id), picks = shuffle([...(F.picks || shuffle(all).slice(0, F.n))]);
     if (!picks.length) return toast('Tick at least one personality.');
     const body = { cfg: F.cfg, picks, custom: F.custom };
     if (S) { if (await asHost('setup', body)) go('host', code); return; }
@@ -268,6 +294,9 @@ const A = {
   rev() { asHost('reveal'); }, all() { asHost('reveal', { all: true }); }, undo() { asHost('undo'); }, brk() { asHost('brk', { on: !S.brk }); }, end() { twice('end', () => asHost('end')); },
   player: playerMenu, async kick(v) { if (await asHost('kick', { to: +v })) dlg.close(); },
   raise(v) { raise = +v ? raise + +v : 0; draw(); }, bid() { asMe('bid', { amt: minBid() + raise }); }, bidnow() { asMe('bid', { amt: minBid() }); }, gift,
+  share,
+  async sendPic(v) { try { await navigator.share({ files: v === 'all' ? pics : [pics[0]], text: `Look who I won in Personality auction! ${location.origin}` }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing did not open. Save the picture instead.'); } },
+  savePic() { const a = document.createElement('a'), u = URL.createObjectURL(pics[0]); a.href = u; a.download = pics[0].name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); toast('Picture saved.'); },
   async leave() { if (S.phase === 'lobby' && !await asMe('leave')) return; mem.del('me:' + code); A.home(); }, profile,
   pickNew(v) { newAv = +v; dlg.querySelectorAll('.ids button').forEach((b, i) => b.setAttribute('aria-pressed', i === newAv)); },
   async mute(v) { if (await asHost('mute', { to: +v, on: !P(+v).mute })) dlg.close(); },
@@ -289,6 +318,10 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
+  if (t.id === 'find' || t.id === 'fsuit') {
+    const q = $('find').value.trim().toLowerCase(), s = $('fsuit').value; let any = false;
+    app.querySelectorAll('.pick').forEach(x => { const ok = x.dataset.find.includes(q) && (!s || x.dataset.suit === s); x.hidden = !ok; any ||= ok; }); $('none').hidden = any; return;
+  }
   if (t.id === 'num') { F.n = +t.value; if (F.picks) { F.picks = null; app.querySelectorAll('[data-pick]').forEach(x => x.checked = false); $('rand')?.remove(); $('how').textContent = 'Chosen at random. Or tick the exact cards you want below.'; } $('cnt').textContent = F.n; }
   else if (d.pick) { const id = /^\d+$/.test(d.pick) ? +d.pick : d.pick; F.picks = t.checked ? [...(F.picks || []), id] : F.picks.filter(x => x !== id); if (!F.picks.length) F.picks = null; $('cnt').textContent = F.picks ? F.picks.length : F.n; $('num').value = F.picks ? F.picks.length : F.n; $('how').textContent = F.picks ? 'Using the cards you ticked below.' : 'Chosen at random. Or tick the exact cards you want below.'; }
   else if (d.s) F.cfg[d.s] = t.value;

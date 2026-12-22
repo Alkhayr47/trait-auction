@@ -2,11 +2,12 @@
 
 A live party game. The host puts personalities up for auction, and players bid from their phones for the spouse they could actually live with.
 
-1. The host opens the site, picks how many of the 60 personalities to use, and gets a QR code and a 6-digit game code.
+1. The host opens the site, picks how many of the 200 personalities to use, and gets a QR code and a 6-digit game code.
 2. Players scan or type the code, pick a name and an identity, and receive their coins.
 3. Personalities come up one after another. Players bid, and can gift coins to each other.
 4. Players can chat with everyone or privately with one player, and change their name or identity at any time. The host can remove public messages, mute a player, or limit or turn off chat.
-5. The results show who went home with whom. The host can start another round with the same players.
+5. Winners can share or save a picture of each card they won.
+6. The results show who went home with whom. The host can start another round with the same players and code. Personalities that already came up are gone until a new game code is made.
 
 ## Running it on Vercel
 
@@ -14,7 +15,7 @@ The game needs one small database: **Upstash for Redis**, added from the project
 
 ## Changing the personalities
 
-Edit `public/personalities.js`. Each line is one personality. Card titles, suits and emblems are in `public/cards.js`, in the same order.
+Edit `public/personalities.js`. Each line is one personality: title, suit, emblem and traits.
 
 ## Working on it
 

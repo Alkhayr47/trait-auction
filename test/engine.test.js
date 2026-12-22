@@ -43,3 +43,13 @@ test('chat rules', () => {
   t.h('chat', { mode: 'room' }); assert.throws(() => s({ to: 2 }), /Private/); t.h('chat', { mode: 'off' }); assert.throws(() => s({}), /off/); assert.equal(message(t.g, { key: 'K', text: 'yo' }).n, 'Host');
   t.h('chat', { mode: 'all' }); t.h('mute', { to: 1, on: true }); assert.throws(() => s({}), /muted/); s({}, 1); t.h('brk', { on: true }); assert.throws(() => s({}, 1), /Salah/);
 });
+test('cards that came up never return under the same code', () => {
+  const g = create({ picks: [1, 2, 3, 'c1'], custom: [{ name: 'Mine', t: ['Kind', 'Loud'] }] }, '123456', 'K'), h = (a, x) => apply(g, { a, key: 'K', i: g.i, ...x });
+  for (const n of ['A', 'B']) apply(g, { a: 'join', name: n, tok: n });
+  g.queue = ['c1', 1, 2, 3]; h('start'); h('pass'); h('next'); h('end');
+  assert.equal(g.used.length, 2); assert.deepEqual(g.unsold, ['c1', 1]); assert.ok(!JSON.stringify(view(g).unsold).includes('2'));
+  assert.throws(() => h('setup', { picks: [1] }), /already been played/); assert.equal(g.phase, 'end');
+  h('setup', { picks: [1, 2, 3, 'c1', 'c2'], custom: [{ name: 'Other', t: ['New'] }, { name: 'Renamed', t: [' kind ', 'LOUD'] }] }); assert.deepEqual(g.queue, [2, 3, 'c1']);
+  h('setup', { picks: [2, 5] }); h('start'); h('pass'); h('next'); h('pass'); h('next'); assert.deepEqual(g.used.filter(Number.isInteger).sort(), [1, 2, 5]);
+  assert.deepEqual(create({ picks: [1] }, '222222', 'K').queue, [1]);
+});
