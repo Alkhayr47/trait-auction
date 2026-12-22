@@ -1,3 +1,4 @@
+import { chatbox } from './chat.js';
 import { library, own, card, mini, back, COUNT } from './cards.js';
 
 /* ---------- helpers ---------- */
@@ -6,7 +7,11 @@ const E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const N = n => Number(n).toLocaleString('en'), C = n => `<i class="coin"></i>${N(n)}`;
 const int = v => Math.max(0, Math.floor(Number(v) || 0));
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
-let turned = 0, tt; const toast = t => { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(tt); tt = setTimeout(() => $('toast').className = '', 3500); };
+let turned = 0, tt; const toast = t => {
+  const el = $('toast'); el.textContent = t; el.className = 'on'; clearTimeout(tt);
+  try { el.hidePopover(); el.showPopover(); } catch {} // a popover shows above open windows
+  tt = setTimeout(() => { el.className = ''; try { el.hidePopover(); } catch {} }, 3500);
+};
 
 /* Identities: a character each player picks, drawn on a coloured disc. */
 const IDS = [
@@ -33,7 +38,7 @@ let ac; const knock = (n = 1) => { try { ac ||= new AudioContext(); for (let i =
 
 /* ---------- state ---------- */
 let mode = 'home', code = '', me = null, key = null, S = null, raise = 0, busy = false, lost = false, noDb = false, stamped = '', dealt = '', armed = '';
-const FORM0 = { cfg: { coins: 1000, min: 50, step: 50, limit: 0, auto: 5, reveal: false, lucky: false }, n: 10, picks: null, custom: [] };
+const FORM0 = { cfg: { coins: 1000, min: 50, step: 50, limit: 0, auto: 5, chat: 'all', reveal: false, lucky: false }, n: 10, picks: null, custom: [] };
 let F = { ...structuredClone(FORM0), ...(mem.get('setup') || {}) };
 let joinAv = mem.get('av') ?? Math.floor(Math.random() * IDS.length);
 
@@ -56,7 +61,8 @@ async function send(a, x = {}) {
 }
 const asHost = (a, x) => send(a, { key, i: S?.i, ...x }), asMe = (a, x) => send(a, { ...me, i: S?.i, ...x });
 function take(s) {
-  if (S && s.c === S.c && s.rev <= S.rev) return;
+  if (s.chat) Chat.feed(s);
+  if (S && s.c === S.c && s.rev <= S.rev) return Chat.paint();
   const o = S; S = s;
   if (o && (o.i !== s.i || o.bid?.amt !== s.bid?.amt)) raise = 0;
   if (o && mode === 'play' && me) {
@@ -123,7 +129,8 @@ ${noDb ? dbNote() : `<form class="board" data-f="join"><label>Pick a name<input 
 <label>Opening bid<input id="min" data-c="min" type="number" min="1" inputmode="numeric" value="${c.min}"></label>
 <label>Bids go up by<input id="step" data-c="step" type="number" min="1" inputmode="numeric" value="${c.step}"></label>
 <label>Spouses per player<select id="limit" data-c="limit">${[0, 1, 2, 3, 4].map(v => `<option value="${v}" ${v === c.limit ? 'selected' : ''}>${v || 'No limit'}</option>`).join('')}</select></label>
-<label style="grid-column:1/-1">Going once, going twice, sold<select id="auto" data-c="auto">${[[3, 'Automatic, 3 seconds each'], [5, 'Automatic, 5 seconds each'], [8, 'Automatic, 8 seconds each'], [0, 'I call it myself']].map(o => `<option value="${o[0]}" ${o[0] === c.auto ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label></div>
+<label style="grid-column:1/-1">Going once, going twice, sold<select id="auto" data-c="auto">${[[3, 'Automatic, 3 seconds each'], [5, 'Automatic, 5 seconds each'], [8, 'Automatic, 8 seconds each'], [0, 'I call it myself']].map(o => `<option value="${o[0]}" ${o[0] === c.auto ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>
+<label style="grid-column:1/-1">Chat<select id="cmode" data-s="chat">${Chat.modes(c.chat)}</select></label></div>
 <label class="chk"><input type="checkbox" id="lucky" data-k="lucky" ${c.lucky ? 'checked' : ''}>Lucky draw: players get different amounts</label>
 <label class="chk"><input type="checkbox" id="reveal" data-k="reveal" ${c.reveal ? 'checked' : ''}>Reveal traits one at a time</label></section></div></div></div>
 <div class="deck"><div class="in"><div class="row"><h2 class="sp">All ${all} personalities</h2><button data-a="custom">Write your own</button></div>
@@ -164,14 +171,14 @@ ${S.cfg.reveal && !S.done && S.shown < lotOf(S.lot).t.length ? '<div class="row"
 }
 const history = () => `<details class="log" id="log"><summary>History</summary><ul>${S.log.map(x => `<li>${E(x)}</li>`).join('')}</ul></details>`;
 const salah = () => S.brk ? `<div class="brk">${dots('a')}${dots('b')}<h1>Salah break</h1>${mode === 'host' ? '<button class="red big" id="resume" data-a="brk">Resume the auction</button>' : '<p>The auction continues when the host is back.</p>'}</div>` : '';
-const meBar = p => `<div class="me">${av(p.av)}<span class="sp"><b>${E(p.n)}</b>${IDS[p.av]?.[0] || ''}</span><strong>${C(p.coins)}</strong></div>`;
+const meBar = p => `<div class="me">${av(p.av)}<span class="sp"><b>${E(p.n)}</b><button class="link" id="edit" data-a="profile">Edit profile</button></span><strong>${C(p.coins)}</strong></div>`;
 const hand = w => w.length ? `<div class="hand">${w.map(s => mini(lotOf(s.lot), N(s.amt) + ' coins')).join('')}</div>` : '';
 const mine = () => S.players.find(p => p.id === me?.pid);
 const removed = () => `<div class="stage tall"><div class="in narrow"><h1 style="margin-bottom:12px">You are out of this game</h1><p style="margin-bottom:18px">The host removed you from the player list.</p><button class="gold" data-a="rejoin">Join again</button></div></div>`;
 function playLobby() {
   const p = mine(); if (!p) return removed();
   return `<div class="stage tall">${offl()}<div class="in narrow wait">${av(p.av)}<h1>${E(p.n)}, you're in</h1><p style="font-size:19px;margin-top:18px">You have</p><p class="got">${C(p.coins)}</p><p style="font-size:19px">coins to find a spouse.</p>
-<p style="margin:26px 0 6px;font-weight:600">Waiting for the host to start. ${S.players.length} ${S.players.length === 1 ? 'player' : 'players'} in.</p><div class="who" style="text-align:left">${S.players.filter(x => x !== p).map(x => pad(x)).join('')}</div><p style="margin-top:26px"><button class="line" data-a="leave">Leave game</button></p></div></div>`;
+<p style="margin:26px 0 6px;font-weight:600">Waiting for the host to start. ${S.players.length} ${S.players.length === 1 ? 'player' : 'players'} in.</p><div class="who" style="text-align:left">${S.players.filter(x => x !== p).map(x => pad(x)).join('')}</div><p class="row" style="margin-top:26px;justify-content:center"><button class="gold" id="edit" data-a="profile">Change name or identity</button><button class="line" data-a="leave">Leave game</button></p></div></div>`;
 }
 function playAuction() {
   const p = mine(); if (!p) return removed();
@@ -187,20 +194,21 @@ ${why ? '' : `<div class="chips">${[1, 2, 10].map(k => `<button class="line" id=
 function results(h) {
   const top = [...S.sales].sort((a, b) => b.amt - a.amt)[0], gv = {}; S.gifts.forEach(x => gv[x.f] = (gv[x.f] || 0) + x.amt);
   const gs = Object.entries(gv).sort((a, b) => b[1] - a[1])[0], total = S.sales.length + S.unsold.length, order = [...S.players].sort((a, b) => (b.id === me?.pid && !h) - (a.id === me?.pid && !h));
-  return `<div class="stage"><div class="in"><div class="row"><h1 class="sp">Who went home with whom</h1><button class="line" id="copy" data-a="copy">Copy results</button>${h ? '<button class="gold" data-a="edit">Play another round</button>' : ''}<button class="line" data-a="home">Leave</button></div>
+  return `<div class="stage"><div class="in"><div class="row"><h1 class="sp">Who went home with whom</h1><button class="line" id="copy" data-a="copy">Copy results</button>${h ? '<button class="gold" data-a="edit">Play another round</button>' : '<button class="line" id="edit" data-a="profile">Edit profile</button>'}<button class="line" data-a="home">Leave</button></div>
 <div class="facts">${top ? `<div>Highest price<b>${C(top.amt)}</b>${E(lotOf(top.lot).title)}, bought by ${E(P(top.p).n)}</div>` : ''}${gs ? `<div>Biggest giver<b>${E(P(+gs[0]).n)}</b>gifted ${N(gs[1])} coins</div>` : ''}<div>Married off<b>${S.sales.length} of ${total}</b>${S.unsold.length ? 'Still single: ' + S.unsold.map(i => E(lotOf(i).title)).join(', ') : 'Nobody left behind'}</div></div>${h ? '' : '<p style="margin-top:16px">Stay on this page. If the host starts another round, you are still in.</p>'}</div></div>
 <div class="in"><div class="fin">${order.map(p => `<section class="board ${!h && p.id === me?.pid ? 'mine' : ''}"><div class="me" style="margin:0">${av(p.av)}<h3>${E(p.n)}</h3></div><p>${C(p.coins)} left</p>${hand(wins(p.id))}${wins(p.id).map(s => `<details id="s${s.lot}"><summary>${E(lotOf(s.lot).title)}: what you get</summary><div>${lotOf(s.lot).t.map(E).join(', ')}</div></details>`).join('') || 'Still single'}</section>`).join('')}</div></div>`;
 }
 
 function draw() {
-  const act = document.activeElement, f = act?.id, val = act && /INPUT|TEXTAREA/.test(act.tagName) && !/checkbox|range/.test(act.type) ? act.value : null, nm = $('name')?.value;
+  const act = document.activeElement, f = act?.id, val = act && /INPUT|TEXTAREA/.test(act.tagName) && !/checkbox|range/.test(act.type) ? act.value : null, nm = $('name')?.value, own = app.contains(act);
   const det = {}; app.querySelectorAll('details[id]').forEach(d => det[d.id] = d.open);
-  app.innerHTML = V[mode]();
+  app.innerHTML = V[mode](); Chat.paint();
   for (const i in det) if ($(i)) $(i).open = det[i];
   if (nm != null && $('name')) $('name').value = nm;
-  const e = f && $(f); if (e) { if (val != null) e.value = val; e.focus({ preventScroll: true }); }
+  const e = own && f && $(f); if (e) { if (val != null) e.value = val; e.focus({ preventScroll: true }); }
 }
 function go(m, c = '') {
+  if (c !== code || m === 'home' || m === 'join') Chat.reset();
   mode = m; if (c !== code || m === 'home') { S = null; noDb = lost = false; } code = c; armed = ''; raise = 0;
   if (dlg.open) dlg.close();
   window.history.replaceState(null, '', m === 'host' ? '/?host=' + c : c ? '/?g=' + c : m === 'setup' ? '/?new' : '/');
@@ -219,8 +227,14 @@ function gift(v) {
 }
 function playerMenu(v) {
   const p = P(+v);
-  pop(`<h2>${E(p.n)}</h2><label>Give coins from the host<input id="gamt" type="number" min="1" inputmode="numeric" value="${S.cfg.step}" required></label>${btns('Give coins')}<p style="margin-top:18px"><button type="button" data-a="kick" data-v="${p.id}">Remove from the game</button></p>`,
+  pop(`<h2>${E(p.n)}</h2><label>Give coins from the host<input id="gamt" type="number" min="1" inputmode="numeric" value="${S.cfg.step}" required></label>${btns('Give coins')}<p class="row" style="margin-top:18px"><button type="button" data-a="mute" data-v="${p.id}">${p.mute ? 'Let them chat again' : 'Mute in chat'}</button><button type="button" data-a="kick" data-v="${p.id}">Remove from the game</button></p>`,
     async () => { if (await asHost('give', { to: p.id, amt: int($('gamt').value) })) dlg.close(); });
+}
+let newAv = 0;
+function profile() {
+  const p = mine(); if (!p) return; newAv = p.av;
+  pop(`<h2>Your profile</h2><label>Name<input id="ename" maxlength="20" value="${E(p.n)}" required></label><p style="font-weight:600;font-size:15px">Identity</p><div class="ids">${IDS.map((a, i) => `<button type="button" data-a="pickNew" data-v="${i}" aria-pressed="${i === newAv}">${av(i)}${a[0]}</button>`).join('')}</div>${btns('Save')}`,
+    async () => { const name = $('ename').value.trim(); if (name && await asMe('edit', { name, av: newAv })) { mem.set('name', name); mem.set('av', joinAv = newAv); dlg.close(); toast('Profile saved. Your coins are safe.'); } });
 }
 function custom() {
   if (F.custom.length >= 20) return toast('You can write up to 20 of your own.');
@@ -253,8 +267,11 @@ const A = {
   start() { knock(); asHost('start'); }, call() { asHost('call', { seen: S.bid?.amt, call: S.call }); }, pass() { asHost('pass'); }, back() { asHost('back'); }, next() { asHost('next'); },
   rev() { asHost('reveal'); }, all() { asHost('reveal', { all: true }); }, undo() { asHost('undo'); }, brk() { asHost('brk', { on: !S.brk }); }, end() { twice('end', () => asHost('end')); },
   player: playerMenu, async kick(v) { if (await asHost('kick', { to: +v })) dlg.close(); },
-  raise(v) { raise = +v ? raise + +v : 0; draw(); }, bid() { asMe('bid', { amt: minBid() + raise }); }, gift,
-  leave() { mem.del('me:' + code); A.home(); }, rejoin() { mem.del('me:' + code); me = null; go('join', code); },
+  raise(v) { raise = +v ? raise + +v : 0; draw(); }, bid() { asMe('bid', { amt: minBid() + raise }); }, bidnow() { asMe('bid', { amt: minBid() }); }, gift,
+  async leave() { if (S.phase === 'lobby' && !await asMe('leave')) return; mem.del('me:' + code); A.home(); }, profile,
+  pickNew(v) { newAv = +v; dlg.querySelectorAll('.ids button').forEach((b, i) => b.setAttribute('aria-pressed', i === newAv)); },
+  async mute(v) { if (await asHost('mute', { to: +v, on: !P(+v).mute })) dlg.close(); },
+  chat() { Chat.toggle(); }, talk(v) { Chat.to(+v); }, unsay(v) { Chat.unsay(+v); }, hush(v) { Chat.hush(+v); }, rejoin() { mem.del('me:' + code); me = null; go('join', code); },
   close() { dlg.close(); }, copyLink() { copyText(link(), 'cl', 'Copied'); },
   copy() { copyText('Personality auction results\n' + S.players.map(p => `${p.n}: ${wins(p.id).map(s => `${lotOf(s.lot).name}, ${lotOf(s.lot).title} (${N(s.amt)})`).join(', ') || 'still single'}; ${N(p.coins)} coins left`).join('\n'), 'copy', 'Copied'); },
   fs() { const d = document, no = () => toast('Press F11 for full screen.'); try { (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(no); } catch { no(); } }
@@ -264,6 +281,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
   if (b && !b.disabled) A[b.dataset.a](b.dataset.v); });
 document.addEventListener('submit', async e => {
   const f = e.target.dataset.f; if (!f) return; e.preventDefault();
+  if (f === 'say') return Chat.say();
   if (f === 'code') return enter($('code').value);
   const name = $('name').value.trim(); if (!name) return; mem.set('name', name);
   const c = code, r = await send('join', { name, av: joinAv, quiet: true });
@@ -273,9 +291,13 @@ document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'num') { F.n = +t.value; if (F.picks) { F.picks = null; app.querySelectorAll('[data-pick]').forEach(x => x.checked = false); $('rand')?.remove(); $('how').textContent = 'Chosen at random. Or tick the exact cards you want below.'; } $('cnt').textContent = F.n; }
   else if (d.pick) { const id = /^\d+$/.test(d.pick) ? +d.pick : d.pick; F.picks = t.checked ? [...(F.picks || []), id] : F.picks.filter(x => x !== id); if (!F.picks.length) F.picks = null; $('cnt').textContent = F.picks ? F.picks.length : F.n; $('num').value = F.picks ? F.picks.length : F.n; $('how').textContent = F.picks ? 'Using the cards you ticked below.' : 'Chosen at random. Or tick the exact cards you want below.'; }
+  else if (d.s) F.cfg[d.s] = t.value;
+  else if (t.id === 'live-mode') return void asHost('chat', { mode: t.value });
   else if (d.c) F.cfg[d.c] = int(t.value); else if (d.k) F.cfg[d.k] = t.checked; else return;
   mem.set('setup', F);
 });
+
+const Chat = chatbox({ $, E, N, mem, toast, av, mine, minBid, callWord, lotOf, P, get: () => ({ S, mode, code, me, key }) });
 
 /* ---------- open the right screen ---------- */
 const q = new URLSearchParams(location.search), h = q.get('host');

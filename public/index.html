@@ -10,7 +10,9 @@
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#d9a03a"/><stop offset=".6" stop-color="#ffe59a"/><stop offset="1" stop-color="#a86f1a"/></linearGradient><clipPath id="arch"><path d="M34 200V92C34 46 112 50 150 6C188 50 266 46 266 92V200Z"/></clipPath></defs></svg>
 <main id="app"><div class="stage"><div class="in"><h1>Personality auction</h1></div></div></main>
-<dialog id="dlg"></dialog><div id="toast" role="alert"></div>
+<button id="fab" data-a="chat" hidden aria-label="Open chat"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/></svg><b id="unread" hidden></b></button>
+<aside id="chat" hidden aria-label="Chat"><header><h2>Chat</h2><button data-a="chat" id="chatx">Close</button></header><div id="clive"></div><div id="ctabs" role="group" aria-label="Who to talk to"></div><div id="cnote"></div><div id="cmsgs" role="log" aria-live="polite" tabindex="0"></div><form data-f="say"><input id="say" maxlength="300" autocomplete="off" aria-label="Message"><button class="red">Send</button></form></aside>
+<dialog id="dlg"></dialog><div id="toast" role="alert" popover="manual"></div>
 <noscript>This game needs JavaScript.</noscript>
 <script src="/qr.js"></script><script type="module" src="/app.js"></script>
 </body></html>

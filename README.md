@@ -5,7 +5,8 @@ A live party game. The host puts personalities up for auction, and players bid f
 1. The host opens the site, picks how many of the 60 personalities to use, and gets a QR code and a 6-digit game code.
 2. Players scan or type the code, pick a name and an identity, and receive their coins.
 3. Personalities come up one after another. Players bid, and can gift coins to each other.
-4. The results show who went home with whom. The host can start another round with the same players.
+4. Players can chat with everyone or privately with one player, and change their name or identity at any time. The host can remove public messages, mute a player, or limit or turn off chat.
+5. The results show who went home with whom. The host can start another round with the same players.
 
 ## Running it on Vercel
 
@@ -17,6 +18,6 @@ Edit `public/personalities.js`. Each line is one personality. Card titles, suits
 
 ## Working on it
 
-- `lib/engine.js` holds the rules, `lib/store.js` the database, `api/game.js` the server, `public/` the screens.
+- `lib/engine.js` holds the rules, `lib/store.js` the database, `api/game.js` the server, `public/` the screens (`chat.js` is the chat).
 - `npm test` checks the rules.
 - `npm run dev` runs it at http://localhost:3000, with `redis-server` running locally.

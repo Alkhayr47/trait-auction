@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { create, apply, view } from '../lib/engine.js';
+import { create, apply, view, message } from '../lib/engine.js';
 const make = (cfg = {}, picks = [1, 2, 3]) => {
   const g = create({ cfg: { coins: 1000, min: 50, step: 50, ...cfg }, picks }, '123456', 'K');
   const ids = ['Aisha', 'Yusuf', 'Maryam'].map((name, i) => apply(g, { a: 'join', name, av: i, tok: 't' + i }).pid);
@@ -31,3 +31,15 @@ test('limits, keys and hidden data', () => {
   t.h('brk', { on: true }); assert.throws(() => t.bid(1, 50), /Salah/);
 });
 test('play again keeps players and resets coins', () => { const t = make(); t.bid(0, 50); t.call(); t.call(); t.call(); t.h('end'); t.h('setup', { cfg: { coins: 500 }, picks: [9] }); assert.equal(t.g.phase, 'lobby'); assert.deepEqual(t.g.players.map(p => p.coins), [500, 500, 500]); });
+test('players can edit their profile and keep their coins', () => {
+  const t = make(); t.bid(0, 50); t.call(); t.call(); t.call(); const ed = (n, name, av) => apply(t.g, { a: 'edit', pid: n + 1, tok: 't' + n, name, av });
+  ed(0, 'Aishah', 7); assert.deepEqual([t.g.players[0].n, t.g.players[0].av, t.g.players[0].coins], ['Aishah', 7, 950]); ed(0, 'AISHAH', 7);
+  assert.throws(() => ed(0, 'yusuf', 1), /taken/); assert.throws(() => ed(0, 'Host', 1), /host/); assert.throws(() => ed(0, '  ', 1), /Enter/); assert.throws(() => apply(t.g, { a: 'edit', pid: 1, tok: 'x', name: 'Z' }), /signed in/);
+  assert.throws(() => apply(t.g, { a: 'leave', pid: 1, tok: 't0' }), /before/);
+});
+test('chat rules', () => {
+  const t = make(), s = (x, n = 0) => message(t.g, { pid: n + 1, tok: 't' + n, text: 'hi', ...x });
+  assert.equal(s({}).t, 0); assert.equal(s({ to: 2 }).t, 2); assert.throws(() => s({ to: 1 }), /yourself/); assert.throws(() => s({ to: 99 })); assert.throws(() => s({ tok: 'no' }), /signed in/); assert.throws(() => s({ text: '  ' }), /Write/);
+  t.h('chat', { mode: 'room' }); assert.throws(() => s({ to: 2 }), /Private/); t.h('chat', { mode: 'off' }); assert.throws(() => s({}), /off/); assert.equal(message(t.g, { key: 'K', text: 'yo' }).n, 'Host');
+  t.h('chat', { mode: 'all' }); t.h('mute', { to: 1, on: true }); assert.throws(() => s({}), /muted/); s({}, 1); t.h('brk', { on: true }); assert.throws(() => s({}, 1), /Salah/);
+});
