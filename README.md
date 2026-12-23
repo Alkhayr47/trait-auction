@@ -4,10 +4,11 @@ A live party game. The host puts personalities up for auction, and players bid f
 
 1. The host opens the site, picks how many of the 200 personalities to use, and gets a QR code and a 6-digit game code.
 2. Players scan or type the code, pick a name and an identity, and receive their coins.
-3. Personalities come up one after another. Players bid, and can gift coins to each other.
-4. Players can chat with everyone or privately with one player, and change their name or identity at any time. The host can remove public messages, mute a player, or limit or turn off chat.
-5. Winners can share or save a picture of each card they won.
-6. The results show who went home with whom. The host can start another round with the same players and code. Personalities that already came up are gone until a new game code is made.
+3. New players see a short "How to play" guide that uses the host's real settings. The host can also show it on the big screen.
+4. Personalities come up one after another. Players bid, and can gift coins to each other.
+5. Players can chat with everyone or privately with one player, and change their name or identity at any time. The host can remove public messages, mute a player, or limit or turn off chat.
+6. Winners can share or save a picture of each card they won.
+7. The results show who went home with whom. The host can start another round with the same players and code. Personalities that already came up are gone until a new game code is made.
 
 ## Running it on Vercel
 

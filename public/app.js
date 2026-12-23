@@ -2,6 +2,7 @@ import { chatbox } from './chat.js';
 import { library, own, card, mini, back, COUNT, SUITS } from './cards.js';
 import { sig } from './sig.js';
 import { cardImage } from './share.js';
+import { guide } from './guide.js';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id), app = $('app'), dlg = $('dlg');
@@ -68,6 +69,7 @@ function take(s) {
   if (s.chat) Chat.feed(s);
   if (S && s.c === S.c && s.rev <= S.rev) return Chat.paint();
   const o = S; S = s;
+  if (o?.phase === 'lobby' && s.phase === 'auction' && mode === 'play') Guide.started();
   if (o && (o.i !== s.i || o.bid?.amt !== s.bid?.amt)) raise = 0;
   if (o && mode === 'play' && me) {
     if (o.bid?.p === me.pid && s.bid && s.bid.p !== me.pid && s.i === o.i) { toast(`${P(s.bid.p).n} outbid you!`); navigator.vibrate?.(180); }
@@ -105,7 +107,7 @@ let beat = '', since = 0;
 setInterval(() => {
   if (mode !== 'host' || S?.phase !== 'auction' || !S.cfg.auto) return;
   const s = [S.i, S.bid?.amt, S.call, S.done, S.brk].join(); if (s !== beat) { beat = s; since = Date.now(); }
-  const run = S.bid && !S.done && !S.brk && !dlg.open, f = run ? (Date.now() - since) / (S.cfg.auto * 1000) : 0;
+  const run = S.bid && !S.done && !S.brk && !dlg.open && !Guide.on, f = run ? (Date.now() - since) / (S.cfg.auto * 1000) : 0;
   if (!run) since = Date.now();
   const b = $('fill'); if (b) b.style.width = Math.min(100, f * 100) + '%';
   if (f >= 1 && !busy && !lost) { since = Date.now(); A.call(); }
@@ -114,7 +116,7 @@ setInterval(() => {
 /* ---------- screens ---------- */
 const V = {
   home: () => `<div class="stage tall"><div class="in home"><div><h1>Personality auction</h1><p class="lead">Get your coins, watch the personalities come up, and bid for the spouse you could actually live with.</p><div class="fan" aria-hidden="true"><div>${mini(LIB[3])}</div><div>${mini(LIB[26])}</div><div>${mini(LIB[7])}</div></div></div>
-<div class="board"><form data-f="code"><label for="code">Game code</label><input class="code" id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000000"><button class="red big wide">Join game</button></form>
+<div class="board"><form data-f="code"><label for="code">Game code</label><input class="code" id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000000"><button class="red big wide">Join game</button></form><button class="wide" id="how" data-a="how" style="margin-top:12px">New here? See how to play</button>
 <p style="margin:22px 0 8px;font-weight:600">Running the show?</p><button class="wide" data-a="hostNew">Host a game</button></div></div></div>`,
 
   join: () => `<div class="stage tall"><div class="in narrow"><h1 style="margin-bottom:16px">Join game ${E(code)}</h1>
@@ -156,7 +158,7 @@ const offl = () => lost ? `<p style="background:var(--gold);color:var(--ink);pad
 
 function hostLobby() {
   const n = S.players.length;
-  return `<div class="stage tall">${offl()}<div class="in"><div class="row"><h1 class="sp">Scan to join</h1><button class="line" data-a="edit">Change setup</button><button class="line" id="fs" data-a="fs">Full screen</button><button class="gold big" id="start" data-a="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Waiting for 2 players' : 'Start the auction'}</button></div>
+  return `<div class="stage tall">${offl()}<div class="in"><div class="row"><h1 class="sp">Scan to join</h1><button class="line" id="how" data-a="how">How to play</button><button class="line" data-a="edit">Change setup</button><button class="line" id="fs" data-a="fs">Full screen</button><button class="gold big" id="start" data-a="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Waiting for 2 players' : 'Start the auction'}</button></div>
 <div class="lob"><section class="board qr">${qr(link())}<p>or go to <b>${E(location.host)}</b> and enter</p><p class="pin">${code}</p><button data-a="copyLink" id="cl">Copy invite link</button></section>
 <section><h2 style="font-size:34px" aria-live="polite">${n ? `${n} ${n === 1 ? 'player' : 'players'} in` : 'Nobody here yet'}</h2><p style="font-size:19px;margin-top:6px">${S.total} ${S.total === 1 ? 'personality' : 'personalities'} this round. ${S.cfg.lucky ? 'Coins by lucky draw.' : `${N(S.cfg.coins)} coins each.`}</p>
 <div class="who">${S.players.map(p => pad(p, 'player')).join('')}</div></section></div></div></div>`;
@@ -170,7 +172,7 @@ const callWord = () => !S.done && S.call ? ['', 'going once', 'going twice'][S.c
 function hostAuction() {
   const b = S.bid, last = S.i >= S.total - 1;
   return `<div class="stage">${offl()}<div class="in"><div class="row"><h3 class="sp" style="font-size:21px">Round ${S.i + 1} of ${S.total}. Join with code ${code}</h3>
-<button class="line" id="undo" data-a="undo" ${b || S.done ? '' : 'disabled'}>Undo</button><button class="line" id="salah" data-a="brk">Salah break</button><button class="line" id="fs" data-a="fs">Full screen</button><button class="line" id="end" data-a="end">${armed === 'end' ? 'Tap again to end' : 'End game'}</button></div>
+<button class="line" id="undo" data-a="undo" ${b || S.done ? '' : 'disabled'}>Undo</button><button class="line" id="salah" data-a="brk">Salah break</button><button class="line" id="how" data-a="how">How to play</button><button class="line" id="fs" data-a="fs">Full screen</button><button class="line" id="end" data-a="end">${armed === 'end' ? 'Tap again to end' : 'End game'}</button></div>
 <div class="play">${lotCard(lotOf(S.lot))}<section class="side"><div aria-live="polite"><p class="name">${S.done === 'sold' ? 'Final price' : b ? 'Highest bid' : 'Opening bid'}</p><div class="amt">${C(b ? b.amt : S.cfg.min)}</div><p class="name">${b ? E(P(b.p).n) : S.done ? 'Nobody took this one' : 'Who wants this one?'}${callWord() ? `, ${callWord()}…` : ''}</p></div>
 ${S.done ? `<button class="gold big" id="go" data-a="next">${last ? 'See the results' : 'Next personality'}</button>${S.done === 'pass' && !S.again ? `<button class="line" id="back" data-a="back">Offer it again at the end</button>` : ''}`
       : b ? `<button class="gold big" id="go" data-a="call">${['Going once', 'Going twice', 'Sold!'][S.call]}</button>${S.cfg.auto ? '<div class="bar"><i id="fill"></i></div>' : ''}` : `<button class="line big" id="go" data-a="pass">No bids, move on</button>`}
@@ -179,14 +181,14 @@ ${S.cfg.reveal && !S.done && S.shown < lotOf(S.lot).t.length ? '<div class="row"
 }
 const history = () => `<details class="log" id="log"><summary>History</summary><ul>${S.log.map(x => `<li>${E(x)}</li>`).join('')}</ul></details>`;
 const salah = () => S.brk ? `<div class="brk">${dots('a')}${dots('b')}<h1>Salah break</h1>${mode === 'host' ? '<button class="red big" id="resume" data-a="brk">Resume the auction</button>' : '<p>The auction continues when the host is back.</p>'}</div>` : '';
-const meBar = p => `<div class="me">${av(p.av)}<span class="sp"><b>${E(p.n)}</b><button class="link" id="edit" data-a="profile">Edit profile</button></span><strong>${C(p.coins)}</strong></div>`;
+const meBar = p => `<div class="me">${av(p.av)}<span class="sp"><b>${E(p.n)}</b><button class="link" id="edit" data-a="profile">Edit profile</button><button class="link" id="how" data-a="how" style="margin-left:16px">Rules</button></span><strong style="white-space:nowrap;flex:none">${C(p.coins)}</strong></div>`;
 const hand = (w, own) => w.length ? `<div class="hand">${w.map(s => own ? `<div>${mini(lotOf(s.lot), N(s.amt) + ' coins')}<button class="gold wide share" id="sh${s.lot}" data-a="share" data-v="${s.lot}">Share card</button></div>` : mini(lotOf(s.lot), N(s.amt) + ' coins')).join('')}</div>` : '';
 const mine = () => S.players.find(p => p.id === me?.pid);
 const removed = () => `<div class="stage tall"><div class="in narrow"><h1 style="margin-bottom:12px">You are out of this game</h1><p style="margin-bottom:18px">The host removed you from the player list.</p><button class="gold" data-a="rejoin">Join again</button></div></div>`;
 function playLobby() {
   const p = mine(); if (!p) return removed();
-  return `<div class="stage tall">${offl()}<div class="in narrow wait">${av(p.av)}<h1>${E(p.n)}, you're in</h1><p style="font-size:19px;margin-top:18px">You have</p><p class="got">${C(p.coins)}</p><p style="font-size:19px">coins to find a spouse.</p>
-<p style="margin:26px 0 6px;font-weight:600">Waiting for the host to start. ${S.players.length} ${S.players.length === 1 ? 'player' : 'players'} in.</p><div class="who" style="text-align:left">${S.players.filter(x => x !== p).map(x => pad(x)).join('')}</div><p class="row" style="margin-top:26px;justify-content:center"><button class="gold" id="edit" data-a="profile">Change name or identity</button><button class="line" data-a="leave">Leave game</button></p></div></div>`;
+  return `<div class="stage tall">${offl()}<div class="in narrow wait">${av(p.av)}<h1>${E(p.n)}, you're in</h1><p style="font-size:19px;margin-top:18px">You have</p><p class="got">${C(p.coins)}</p><p style="font-size:19px">coins to find a spouse.</p><p style="margin-top:20px"><button class="gold big" id="how" data-a="how">How to play</button></p>
+<p style="margin:26px 0 6px;font-weight:600">Waiting for the host to start. ${S.players.length} ${S.players.length === 1 ? 'player' : 'players'} in.</p><div class="who" style="text-align:left">${S.players.filter(x => x !== p).map(x => pad(x)).join('')}</div><p class="row" style="margin-top:26px;justify-content:center"><button class="line" id="edit" data-a="profile">Change name or identity</button><button class="line" data-a="leave">Leave game</button></p></div></div>`;
 }
 function playAuction() {
   const p = mine(); if (!p) return removed();
@@ -219,6 +221,7 @@ function go(m, c = '') {
   if (c !== code || m === 'home' || m === 'join') Chat.reset();
   mode = m; if (c !== code || m === 'home') { S = null; noDb = lost = false; } code = c; armed = ''; raise = 0;
   if (dlg.open) dlg.close();
+  Guide.end();
   window.history.replaceState(null, '', m === 'host' ? '/?host=' + c : c ? '/?g=' + c : m === 'setup' ? '/?new' : '/');
   draw(); scrollTo(0, 0); poll();
 }
@@ -298,6 +301,7 @@ const A = {
   async sendPic(v) { try { await navigator.share({ files: v === 'all' ? pics : [pics[0]], text: `Look who I won in Personality auction! ${location.origin}` }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing did not open. Save the picture instead.'); } },
   savePic() { const a = document.createElement('a'), u = URL.createObjectURL(pics[0]); a.href = u; a.download = pics[0].name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); toast('Picture saved.'); },
   async leave() { if (S.phase === 'lobby' && !await asMe('leave')) return; mem.del('me:' + code); A.home(); }, profile,
+  how() { mem.set('guide', 1); Guide.open(S?.cfg); }, guideGo(v) { Guide.step(+v); }, guideEnd() { Guide.end(); },
   pickNew(v) { newAv = +v; dlg.querySelectorAll('.ids button').forEach((b, i) => b.setAttribute('aria-pressed', i === newAv)); },
   async mute(v) { if (await asHost('mute', { to: +v, on: !P(+v).mute })) dlg.close(); },
   chat() { Chat.toggle(); }, talk(v) { Chat.to(+v); }, unsay(v) { Chat.unsay(+v); }, hush(v) { Chat.hush(+v); }, rejoin() { mem.del('me:' + code); me = null; go('join', code); },
@@ -314,7 +318,7 @@ document.addEventListener('submit', async e => {
   if (f === 'code') return enter($('code').value);
   const name = $('name').value.trim(); if (!name) return; mem.set('name', name);
   const c = code, r = await send('join', { name, av: joinAv, quiet: true });
-  if (r?.pid) { me = { pid: r.pid, tok: r.tok }; mem.set('me:' + c, me); go('play', c); }
+  if (r?.pid) { me = { pid: r.pid, tok: r.tok }; mem.set('me:' + c, me); go('play', c); if (S?.phase === 'lobby' && !mem.get('guide')) A.how(); }
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
@@ -330,6 +334,7 @@ document.addEventListener('input', e => {
   mem.set('setup', F);
 });
 
+const Guide = guide({ E, N, av, mini, LIB, toast });
 const Chat = chatbox({ $, E, N, mem, toast, av, mine, minBid, callWord, lotOf, P, get: () => ({ S, mode, code, me, key }) });
 
 /* ---------- open the right screen ---------- */
