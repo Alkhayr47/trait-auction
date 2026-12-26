@@ -185,8 +185,14 @@ const meBar = p => `<div class="me">${av(p.av)}<span class="sp"><b>${E(p.n)}</b>
 const hand = (w, own) => w.length ? `<div class="hand">${w.map(s => own ? `<div>${mini(lotOf(s.lot), N(s.amt) + ' coins')}<button class="gold wide share" id="sh${s.lot}" data-a="share" data-v="${s.lot}">Share card</button></div>` : mini(lotOf(s.lot), N(s.amt) + ' coins')).join('')}</div>` : '';
 const mine = () => S.players.find(p => p.id === me?.pid);
 const removed = () => `<div class="stage tall"><div class="in narrow"><h1 style="margin-bottom:12px">You are out of this game</h1><p style="margin-bottom:18px">The host removed you from the player list.</p><button class="gold" data-a="rejoin">Join again</button></div></div>`;
+/* On a PC, players get the same layout as the host. Phones and narrow windows keep the phone layout. */
+const pc = matchMedia('(min-width:801px)'); pc.addEventListener('change', () => { if (mode === 'play' && S) draw(); });
 function playLobby() {
   const p = mine(); if (!p) return removed();
+  if (pc.matches) return `<div class="stage tall">${offl()}<div class="in"><div class="row"><h1 class="sp">Waiting for the host</h1><button class="line" id="edit" data-a="profile">Change name or identity</button><button class="line" id="fs" data-a="fs">Full screen</button><button class="line" data-a="leave">Leave game</button><button class="gold big" id="how" data-a="how">How to play</button></div>
+<div class="lob"><section class="board youcard">${av(p.av)}<h2>${E(p.n)}, you're in</h2><p>You have</p><p class="got">${C(p.coins)}</p><p>coins to find a spouse.</p></section>
+<section><h2 style="font-size:34px" aria-live="polite">${S.players.length} ${S.players.length === 1 ? 'player' : 'players'} in</h2><p style="font-size:19px;margin-top:6px">${S.total} ${S.total === 1 ? 'personality' : 'personalities'} this round. The auction starts when the host is ready.</p>
+<div class="who">${S.players.map(x => pad(x, '', x === p ? 'top' : '', x === p ? 'You' : '')).join('')}</div></section></div></div></div>`;
   return `<div class="stage tall">${offl()}<div class="in narrow wait">${av(p.av)}<h1>${E(p.n)}, you're in</h1><p style="font-size:19px;margin-top:18px">You have</p><p class="got">${C(p.coins)}</p><p style="font-size:19px">coins to find a spouse.</p><p style="margin-top:20px"><button class="gold big" id="how" data-a="how">How to play</button></p>
 <p style="margin:26px 0 6px;font-weight:600">Waiting for the host to start. ${S.players.length} ${S.players.length === 1 ? 'player' : 'players'} in.</p><div class="who" style="text-align:left">${S.players.filter(x => x !== p).map(x => pad(x)).join('')}</div><p class="row" style="margin-top:26px;justify-content:center"><button class="line" id="edit" data-a="profile">Change name or identity</button><button class="line" data-a="leave">Leave game</button></p></div></div>`;
 }
@@ -194,12 +200,20 @@ function playAuction() {
   const p = mine(); if (!p) return removed();
   const b = S.bid, top = b?.p === p.id, amt = minBid() + raise, w = wins(p.id), full = S.cfg.limit && w.length >= S.cfg.limit, st = S.cfg.step;
   const why = S.done ? (S.done === 'sold' ? (top ? 'You won this one!' : `Sold to ${P(b.p).n}`) : 'No buyer') : top ? 'You have the highest bid' : full ? 'You have your spouse limit' : p.coins < minBid() ? 'Not enough coins' : '';
+  const chips = why ? '' : `<div class="chips">${[1, 2, 10].map(k => `<button class="line" id="r${k}" data-a="raise" data-v="${k * st}" ${amt + k * st > p.coins ? 'disabled' : ''}>+${N(k * st)}</button>`).join('')}<button class="line" id="r0" data-a="raise" data-v="0" ${raise ? '' : 'disabled'}>Reset</button></div>`;
+  const bidBtn = `id="bid" ${S.done === 'sold' && top ? `data-a="share" data-v="${S.lot}">You won this one! Share it` : `data-a="bid" ${why ? 'disabled' : ''}>${why ? E(why) : 'Bid ' + N(amt)}`}</button>`;
+  const others = S.players.filter(x => x !== p).map(x => pad(x, 'gift', b?.p === x.id ? 'top' : '', wins(x.id).map(s => E(lotOf(s.lot).title)).join(', '))).join('');
+  if (pc.matches) return `<div class="stage tall">${offl()}<div class="in"><div class="row"><h3 class="sp" style="font-size:21px">Round ${S.i + 1} of ${S.total}</h3><button class="line" id="edit" data-a="profile">Edit profile</button><button class="line" id="how" data-a="how">How to play</button><button class="line" id="fs" data-a="fs">Full screen</button></div>
+<div class="play">${lotCard(lotOf(S.lot))}<section class="side"><div aria-live="polite"><p class="name">${S.done === 'sold' ? 'Final price' : b ? 'Highest bid' : 'Opening bid'}</p><div class="amt">${C(b ? b.amt : S.cfg.min)}</div><p class="name">${b ? (top ? 'You' : E(P(b.p).n)) : S.done ? 'Nobody took this one' : 'Who wants this one?'}${callWord() ? `, ${callWord()}…` : ''}</p></div>
+${chips}<button class="gold big wide pcbid" ${bidBtn}
+<div class="you">${av(p.av)}<span class="sp"><b>${E(p.n)}</b>You have</span><strong>${C(p.coins)}</strong><button data-a="gift" id="gift">Gift coins</button></div>
+${w.length ? `<h3 style="font-size:23px;margin-top:10px">Your household</h3>${hand(w, true)}` : ''}<h3 style="font-size:23px;margin-top:10px">Other players</h3><div class="who">${others}</div>${history()}</section></div></div></div>${salah()}`;
   return `<div class="stage tall">${offl()}<div class="in phone">${meBar(p)}<p style="font-weight:600;margin-bottom:8px">Round ${S.i + 1} of ${S.total}</p>${lotCard(lotOf(S.lot))}
 <div class="row" style="margin-top:24px"><h3 class="sp" style="font-size:21px">${w.length ? 'Your household' : 'No spouse yet'}</h3><button class="line" data-a="gift" id="gift">Gift coins</button></div>${hand(w, true)}
-<h3 style="font-size:21px;margin-top:24px">Other players</h3><div class="who">${S.players.filter(x => x !== p).map(x => pad(x, 'gift', b?.p === x.id ? 'top' : '', wins(x.id).map(s => E(lotOf(s.lot).title)).join(', '))).join('')}</div>${history()}</div></div>
+<h3 style="font-size:21px;margin-top:24px">Other players</h3><div class="who">${others}</div>${history()}</div></div>
 <div class="dock"><div><div class="now" aria-live="polite"><span>${S.done === 'sold' ? 'Final price' : b ? E(P(b.p).n) + (callWord() ? `, ${callWord()}…` : ' leads') : S.done ? 'Closed' : 'Opening bid'}</span><strong>${C(b ? b.amt : S.cfg.min)}</strong></div>
-${why ? '' : `<div class="chips">${[1, 2, 10].map(k => `<button class="line" id="r${k}" data-a="raise" data-v="${k * st}" ${amt + k * st > p.coins ? 'disabled' : ''}>+${N(k * st)}</button>`).join('')}<button class="line" id="r0" data-a="raise" data-v="0" ${raise ? '' : 'disabled'}>Reset</button></div>`}
-<button class="gold wide" id="bid" ${S.done === 'sold' && top ? `data-a="share" data-v="${S.lot}">You won this one! Share it` : `data-a="bid" ${why ? 'disabled' : ''}>${why ? E(why) : 'Bid ' + N(amt)}`}</button></div></div>${salah()}`;
+${chips}
+<button class="gold wide" ${bidBtn}</div></div>${salah()}`;
 }
 function results(h) {
   const top = [...S.sales].sort((a, b) => b.amt - a.amt)[0], gv = {}; S.gifts.forEach(x => gv[x.f] = (gv[x.f] || 0) + x.amt);
